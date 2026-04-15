@@ -18,7 +18,33 @@ export default function App() {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
+  const [isShareSuccess, setIsShareSuccess] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Handle URL query parameters on mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
+    if (q) {
+      setQuery(q);
+      // We need to wait for the component to be ready or just call handleSearch with the query
+      const triggerSearch = async () => {
+        setIsSearching(true);
+        setError(null);
+        setHasSearched(true);
+        try {
+          const data = await searchWithGemini(q);
+          setResult(data);
+        } catch (err) {
+          setError("Failed to fetch results. Please try again.");
+          console.error(err);
+        } finally {
+          setIsSearching(false);
+        }
+      };
+      triggerSearch();
+    }
+  }, []);
 
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -28,6 +54,11 @@ export default function App() {
     setError(null);
     setHasSearched(true);
     
+    // Update URL without reloading
+    const newUrl = new URL(window.location.href);
+    newUrl.searchParams.set("q", query);
+    window.history.pushState({}, "", newUrl);
+    
     try {
       const data = await searchWithGemini(query);
       setResult(data);
@@ -36,6 +67,27 @@ export default function App() {
       console.error(err);
     } finally {
       setIsSearching(false);
+    }
+  };
+
+  const handleShare = async () => {
+    const shareUrl = window.location.href;
+    const shareData = {
+      title: "InsightSearch Result",
+      text: `Check out this search result for: ${query}`,
+      url: shareUrl,
+    };
+
+    try {
+      if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        setIsShareSuccess(true);
+        setTimeout(() => setIsShareSuccess(false), 2000);
+      }
+    } catch (err) {
+      console.error("Error sharing:", err);
     }
   };
 
@@ -252,10 +304,16 @@ export default function App() {
           <span>Derived from verified sources</span>
           <span className="w-1 h-1 rounded-full bg-text-dim" />
           <span>Last updated {new Date().toLocaleDateString()}</span>
+          <span className="w-1 h-1 rounded-full bg-text-dim" />
+          <span>Dmitry Koshelenko</span>
         </div>
         <div className="flex items-center gap-6">
-          <button className="hover:text-accent transition-colors">Copy Response</button>
-          <button className="hover:text-accent transition-colors">Share</button>
+          <button 
+            onClick={handleShare}
+            className="hover:text-accent transition-colors flex items-center gap-2"
+          >
+            {isShareSuccess ? "Link Copied!" : "Share"}
+          </button>
         </div>
       </footer>
 
