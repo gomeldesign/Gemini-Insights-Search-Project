@@ -1,0 +1,6 @@
+{
+  "name": "InsightSearch",
+  "description": "AI-powered search engine that provides direct answers, summaries, and relevant sources using Gemini and Google Search grounding.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
